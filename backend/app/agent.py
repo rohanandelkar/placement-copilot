@@ -1,11 +1,16 @@
 import re
+from collections.abc import Callable
 from datetime import datetime, timezone
+from time import perf_counter
+from typing import TypeVar
 from uuid import uuid4
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 from app.providers import InsightProvider
+
+ToolOutput = TypeVar("ToolOutput")
 
 
 SKILLS: dict[str, tuple[str, ...]] = {
@@ -92,27 +97,82 @@ def build_plan(missing: list[str]) -> list[dict[str, str]]:
     ]
 
 
+def build_interview_prep(missing: list[str], matched: list[str]) -> list[dict[str, str]]:
+    focus_skills = missing[:3] or matched[:3] or ["project experience"]
+    return [
+        {
+            "skill": skill,
+            "question": f"Tell me about a project or experience where you used {skill}.",
+            "coach_note": (
+                "Be candid about your current level, then outline how you would build evidence."
+                if skill in missing
+                else "Use a specific example: your contribution, a decision you made, and the result."
+            ),
+        }
+        for skill in focus_skills
+    ]
+
+
 class PlacementAgent:
     def __init__(self, provider: InsightProvider) -> None:
         self.provider = provider
 
     def analyze(self, resume_text: str, job_description: str) -> dict:
-        resume_skills = extract_skills(resume_text)
-        required_skills = extract_skills(job_description)
-        similarity = context_similarity(resume_text, job_description)
-        matched = [skill for skill in required_skills if skill in resume_skills]
-        missing = [skill for skill in required_skills if skill not in resume_skills]
+        trace = []
+
+        def run_tool(
+            name: str,
+            detail: Callable[[ToolOutput], str],
+            tool: Callable[[], ToolOutput],
+        ) -> ToolOutput:
+            started = perf_counter()
+            output = tool()
+            trace.append(
+                {
+                    "tool": name,
+                    "detail": detail(output),
+                    "duration_ms": round((perf_counter() - started) * 1000, 2),
+                }
+            )
+            return output
+
+        resume_skills = run_tool(
+            "resume_skill_extractor",
+            lambda output: f"Extracted {len(output)} normalized skills from the resume.",
+            lambda: extract_skills(resume_text),
+        )
+        required_skills = run_tool(
+            "job_requirement_extractor",
+            lambda output: f"Identified {len(output)} recognized requirements in the job post.",
+            lambda: extract_skills(job_description),
+        )
+        similarity = run_tool(
+            "tfidf_similarity",
+            lambda output: f"Measured {output}% lexical context similarity.",
+            lambda: context_similarity(resume_text, job_description),
+        )
+        matched, missing = run_tool(
+            "evidence_matcher",
+            lambda output: f"Matched {len(output[0])} of {len(required_skills)} role skills.",
+            lambda: (
+                [skill for skill in required_skills if skill in resume_skills],
+                [skill for skill in required_skills if skill not in resume_skills],
+            ),
+        )
         score = round(100 * len(matched) / len(required_skills)) if required_skills else 0
         summary = self.provider.summarize(matched, missing, score)
-        trace = [
-            {"step": "extract", "detail": f"Found {len(resume_skills)} resume skills and {len(required_skills)} role skills."},
-            {"step": "context similarity", "detail": f"TF-IDF found {similarity}% lexical overlap between the two descriptions."},
-            {"step": "match", "detail": f"Matched {len(matched)} of {len(required_skills)} role skills."},
-            {"step": "gap analysis", "detail": f"Identified {len(missing)} skill gaps."},
-            {"step": "plan", "detail": f"Created {min(len(missing), 6)} focused preparation actions."},
-        ]
+        plan = run_tool(
+            "preparation_planner",
+            lambda output: f"Generated {len(output)} bounded, skill-focused preparation actions.",
+            lambda: build_plan(missing),
+        )
+        interview_prep = run_tool(
+            "interview_coach",
+            lambda output: f"Prepared {len(output)} role-specific practice questions.",
+            lambda: build_interview_prep(missing, matched),
+        )
         if not required_skills:
-            trace[2]["detail"] = "No recognized role skills found; add more specific skill requirements."
+            trace[3]["detail"] = "No recognized role skills found; add specific requirements to the job description."
         return {
             "id": str(uuid4()),
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -123,7 +183,8 @@ class PlacementAgent:
             "matched_skills": matched,
             "missing_skills": missing,
             "summary": summary,
-            "plan": build_plan(missing),
+            "plan": plan,
+            "interview_prep": interview_prep,
             "agent_trace": trace,
             "provider": self.provider.name,
         }

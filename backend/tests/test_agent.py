@@ -19,9 +19,12 @@ def test_agent_returns_explainable_score_gaps_and_plan():
     assert result["match_score"] == 40
     assert result["matched_skills"] == ["Python", "SQL"]
     assert result["missing_skills"] == ["Machine Learning", "Docker", "Communication"]
-    assert len(result["agent_trace"]) == 5
+    assert len(result["agent_trace"]) == 6
     assert 0 <= result["context_similarity"] <= 100
     assert result["plan"][0]["skill"] == "Machine Learning"
+    assert len(result["interview_prep"]) == 3
+    assert result["agent_trace"][0]["tool"] == "resume_skill_extractor"
+    assert all(step["duration_ms"] >= 0 for step in result["agent_trace"])
 
 
 def test_empty_skill_match_is_explicit_and_never_divides_by_zero():
@@ -32,7 +35,7 @@ def test_empty_skill_match_is_explicit_and_never_divides_by_zero():
     assert result["match_score"] == 0
     assert result["required_skills"] == []
     assert result["plan"] == []
-    assert "No recognized role skills" in result["agent_trace"][2]["detail"]
+    assert "No recognized role skills" in result["agent_trace"][3]["detail"]
 
 
 def test_tfidf_similarity_handles_shared_context_and_empty_vocabulary():

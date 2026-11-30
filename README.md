@@ -1,17 +1,23 @@
 # Placement Copilot
 
-An agentic AI placement assistant that turns a resume and job description into an explainable match score, skill-gap analysis, and focused preparation plan.
+**A recruiter-ready, agentic AI career workspace** that turns a resume and job posting into an explainable match report, role-specific preparation plan, and interview practice kit.
 
-## What it demonstrates
+## Product highlights
 
-- **Agentic workflow:** a visible sequence of skill extraction, evidence matching, gap analysis, and plan generation.
-- **Applied ML/NLP:** TF-IDF cosine similarity for resume/job context, plus a normalized skill taxonomy, alias matching, and explainable scoring.
-- **LLM integration:** a provider interface with a deterministic demo provider and an optional OpenAI-compatible provider.
-- **Full-stack engineering:** Next.js UI, FastAPI service, SQLite persistence, and automated tests.
+- **Six observable agent tools:** resume skill extraction, role requirement extraction, TF-IDF similarity, evidence matching, preparation planning, and interview coaching. Each run exposes tool outputs and measured latency.
+- **Applied ML/NLP:** TF-IDF word-and-bigram vectors with cosine similarity, paired with a normalized skills taxonomy and an explainable requirement-coverage score.
+- **Useful end-to-end flows:** paste a resume or upload a text-based PDF, analyze a role, revisit recent reports, and print a recruiter-friendly report.
+- **LLM option:** deterministic demo mode is the default; an OpenAI-compatible provider can add a coaching summary. Only extracted skill findings—not the original documents—are sent to the configured LLM.
+- **Privacy by default:** original resume and job text are processed in memory and not stored. Analysis reports are scoped to a random browser workspace ID.
+- **Production foundations:** PostgreSQL on Render, a Next.js frontend on Vercel, per-IP API rate limits, health checks, and GitHub Actions CI.
+
+The fit percentage is the share of recognized role skills present in the resume text. TF-IDF measures lexical context overlap, not semantic understanding. Neither metric is a hiring probability or a measure of proficiency.
+
+This showcase has no account login. A random browser workspace ID separates anonymous report histories, but it is not user authentication. Do not upload sensitive personal data; add real authentication and retention controls before using this as a production service.
 
 ## Run locally
 
-### API
+### API (SQLite by default)
 
 ```bash
 cd backend
@@ -27,36 +33,56 @@ The API is available at `http://localhost:8000`; interactive docs are at `/docs`
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. The app uses `http://localhost:8000` by default; set `NEXT_PUBLIC_API_BASE_URL` to override it.
+Open `http://localhost:3000`. Set `NEXT_PUBLIC_API_BASE_URL` to override the default API address. The browser creates a random workspace ID so recent reports are only visible to that browser workspace.
+
+## Deploy: Vercel + Render
+
+1. In Render, create a **Blueprint** from this repository and approve `render.yaml`. It creates the FastAPI service and managed PostgreSQL database. The Blueprint defaults to demo mode and does not need an LLM key.
+2. In Vercel, import the same repository and set the **Root Directory** to `frontend`.
+3. Set the Vercel environment variable `NEXT_PUBLIC_API_BASE_URL` to the deployed Render API origin, for example `https://placement-copilot-api.onrender.com` (no trailing slash). Redeploy the frontend after adding it.
+4. Update the Render service's `CORS_ORIGINS` value to the exact Vercel production origin, for example `https://placement-copilot.vercel.app`. Add a comma-separated origin if using a custom domain.
+5. Open the Vercel site and use **Explore the live demo** to verify the API connection, full report, and database-backed recent reports.
+
+Use the Render health endpoint `/api/health` to confirm API and database readiness. The Render Blueprint uses paid starter resources for always-on API and persistent PostgreSQL; review the current Render pricing before creating resources. Vercel previews use their own origins and need to be added to `CORS_ORIGINS` if they must call the API.
 
 ## Optional LLM provider
 
-Demo mode is the default and needs no credentials. To enable OpenAI-compatible summaries, set these variables for the API process:
+Demo mode is the default and needs no credentials. To enable OpenAI-compatible summaries on the API service:
 
-```bash
-export LLM_PROVIDER=openai
-export LLM_API_KEY=your_api_key
-export LLM_MODEL=gpt-4o-mini
-# Optional for compatible gateways:
-export LLM_BASE_URL=https://api.openai.com/v1
+```text
+LLM_PROVIDER=openai
+LLM_API_KEY=<secret configured in hosting dashboard>
+LLM_MODEL=gpt-4o-mini
+LLM_BASE_URL=https://api.openai.com/v1
 ```
 
-Only the extracted skill lists and analysis findings are sent to the configured provider—not the original resume or job-description text. Original input text is not persisted; analysis results are stored in SQLite. Provider failures are returned explicitly rather than silently switching modes.
+Configure secrets in the Render dashboard, never in the repository. Provider failures are surfaced to the UI; the API does not silently switch modes.
 
-## Test
+## Tests and CI
 
 ```bash
 cd backend
-pytest
+pytest -q
+
+cd ../frontend
+npm ci
+npm run lint
+npm run build
 ```
 
-## Project structure
+GitHub Actions runs the backend suite, frontend lint, and production build on pull requests and pushes to `main`.
+
+## Architecture
 
 ```text
-backend/   FastAPI API, agent pipeline, optional LLM provider, and tests
-frontend/  Next.js application
+frontend/                     Next.js 15 recruiter-facing workspace
+backend/app/agent.py          Tool-orchestrated analysis and measured trace
+backend/app/providers.py      Demo and OpenAI-compatible insight providers
+backend/app/main.py           FastAPI, PDF parsing, rate limits, and persistence
+render.yaml                   Render API + managed PostgreSQL Blueprint
+.github/workflows/ci.yml      Backend and frontend verification
 ```
