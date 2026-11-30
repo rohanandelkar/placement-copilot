@@ -1,16 +1,9 @@
-databases:
-  - name: placement-copilot-db
-    databaseName: placement_copilot
-    user: placement_copilot
-    plan: basic-256mb
-    region: ohio
-
 services:
   - type: web
     name: placement-copilot-api
     runtime: python
     rootDir: backend
-    plan: starter
+    plan: free
     region: ohio
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
@@ -18,10 +11,6 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
-      - key: DATABASE_URL
-        fromDatabase:
-          name: placement-copilot-db
-          property: connectionString
       - key: CORS_ORIGINS
         value: https://placement-copilot.vercel.app
       - key: LLM_PROVIDER

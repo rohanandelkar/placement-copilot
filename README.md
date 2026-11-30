@@ -64,13 +64,13 @@ Open `http://localhost:3000`. Set `NEXT_PUBLIC_API_BASE_URL` to override the def
 
 ## Deploy: Vercel + Render
 
-1. In Render, create a **Blueprint** from this repository and approve `render.yaml`. It creates the FastAPI service and managed PostgreSQL database. The Blueprint defaults to demo mode and does not need an LLM key.
+1. In Render, create a **Blueprint** from this repository and approve `render.yaml`. It creates a Free FastAPI web service and uses SQLite; no paid database or LLM key is required.
 2. In Vercel, import the same repository and set the **Root Directory** to `frontend`.
 3. Set the Vercel environment variable `NEXT_PUBLIC_API_BASE_URL` to the deployed Render API origin, for example `https://placement-copilot-api.onrender.com` (no trailing slash). Redeploy the frontend after adding it.
 4. Update the Render service's `CORS_ORIGINS` value to the exact Vercel production origin, for example `https://placement-copilot.vercel.app`. Add a comma-separated origin if using a custom domain.
-5. Open the Vercel site and use **Explore the live demo** to verify the API connection, full report, and database-backed recent reports.
+5. Open the Vercel site and use **Explore the live demo** to verify the API connection and full report.
 
-Use the Render health endpoint `/api/health` to confirm API and database readiness. The Render Blueprint uses paid starter resources for always-on API and persistent PostgreSQL; review the current Render pricing before creating resources. Vercel previews use their own origins and need to be added to `CORS_ORIGINS` if they must call the API.
+This setup uses Vercel Hobby and Render Free only; confirm both dashboards still show free plans before approving deployment. Render's free service can sleep when idle and its local SQLite file is ephemeral, so the first request may be slow and recent report history can be lost after a restart or redeploy. Vercel previews use their own origins and need to be added to `CORS_ORIGINS` if they must call the API.
 
 ## Optional LLM provider
 
