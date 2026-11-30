@@ -1,4 +1,5 @@
 from io import BytesIO
+import sqlite3
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -40,7 +41,7 @@ def test_analyze_persists_results_and_supports_history(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "demo")
     app = create_app(tmp_path / "test.db")
     payload = {
-        "resume_text": "I built projects using Python and SQL, with data analysis.",
+        "resume_text": "asha@example.test I built projects using Python and SQL, with data analysis.",
         "job_description": "We need Python, SQL, Docker, and communication skills for this role.",
     }
     with TestClient(app) as client:
@@ -48,15 +49,76 @@ def test_analyze_persists_results_and_supports_history(tmp_path, monkeypatch):
         assert response.status_code == 200
         result = response.json()
         assert result["match_score"] == 50
+        assert result["resume_profile"]["skills"] == ["Python", "SQL", "Data Analysis"]
+        assert result["recommendations"]
+        assert result["recommendations"][0]["source"] == "illustrative_demo"
+        assert result["recommendations"][0]["role_model_score"] >= 0
+        assert result["role_scores"]
+        assert "role-classifier score" in result["ranking_method"]
+        assert result["agent_trace"][-1]["tool"] == "ml_job_ranker"
+        assert "asha@example.test" not in response.text
         assert client.get("/api/analyses", headers=WORKSPACE_HEADERS).json()[0]["id"] == result["id"]
-        assert client.get(
+        saved = client.get(
             f"/api/analyses/{result['id']}", headers=WORKSPACE_HEADERS
-        ).json()["id"] == result["id"]
+        )
+        assert saved.json()["id"] == result["id"]
+        assert "asha@example.test" not in saved.text
         other_workspace = {"X-Workspace-ID": str(uuid4())}
         assert client.get("/api/analyses", headers=other_workspace).json() == []
         assert client.get(
             f"/api/analyses/{result['id']}", headers=other_workspace
         ).status_code == 404
+
+
+def test_job_recommendation_endpoint_supports_graduation_filter(tmp_path):
+    with TestClient(create_app(tmp_path / "test.db")) as client:
+        response = client.post(
+            "/api/jobs/recommend",
+            json={
+                "resume_text": "Python machine learning projects with enough detail for a candidate profile.",
+                "graduation_year": 2035,
+            },
+        )
+    assert response.status_code == 200
+    assert response.json()["recommendations"] == []
+    assert response.json()["excluded_jobs"]
+
+
+def test_resume_intelligence_returns_structured_non_contact_signals(tmp_path):
+    with TestClient(create_app(tmp_path / "test.db")) as client:
+        response = client.post(
+            "/api/resume/intelligence",
+            json={
+                "resume_text": (
+                    "Asha Student\nasha@example.test\nEducation\nB.Tech Computer Science, 2027\n"
+                    "Skills\nPython, SQL\nProjects\nA data analysis capstone project."
+                )
+            },
+        )
+    assert response.status_code == 200
+    profile = response.json()
+    assert profile["graduation_year"] == 2027
+    assert profile["education"] == [{"degree": "B.Tech", "graduation_year": 2027}]
+    assert profile["skills"] == ["Python", "SQL", "Data Analysis"]
+    assert profile["project_count"] == 1
+    assert "email" not in profile
+
+
+def test_existing_analysis_database_adds_workspace_partition(tmp_path):
+    database = tmp_path / "legacy.db"
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """CREATE TABLE analyses (
+                id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                match_score INTEGER NOT NULL,
+                result_json TEXT NOT NULL
+            )"""
+        )
+    with TestClient(create_app(database)) as client:
+        response = client.get("/api/analyses", headers=WORKSPACE_HEADERS)
+        assert response.status_code == 200
+        assert response.json() == []
 
 
 def test_analyze_validates_short_inputs(tmp_path):

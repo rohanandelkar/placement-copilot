@@ -5,6 +5,20 @@ import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 type PlanItem = { week: string; skill: string; action: string };
 type InterviewPrompt = { skill: string; question: string; coach_note: string };
 type TraceItem = { tool: string; detail: string; duration_ms: number };
+type JobRecommendation = {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  match_score: number;
+  skill_coverage: number;
+  role_model_score: number;
+  context_similarity: number;
+  matched_skills: string[];
+  missing_skills: string[];
+  explanation: string[];
+  source: string;
+};
 type Analysis = {
   id: string;
   created_at: string;
@@ -19,12 +33,28 @@ type Analysis = {
   interview_prep: InterviewPrompt[];
   agent_trace: TraceItem[];
   provider: string;
+  resume_profile: {
+    graduation_year: number | null;
+    experience_years: number | null;
+    education: { degree: string; graduation_year: number | null }[];
+    skills: string[];
+    project_count: number;
+    experience_entry_count: number;
+    section_names: string[];
+    signals: Record<string, boolean>;
+  };
+  recommendations: JobRecommendation[];
+  excluded_jobs: { job_id: string; reasons: string[] }[];
+  role_scores: Record<string, number>;
+  ranking_method: string;
+  catalog_notice: string;
+  catalog_size: number;
 };
 type HistoryItem = Pick<Analysis, "id" | "created_at" | "match_score">;
 
 const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 const sampleResume =
-  "Computer science graduate with hands-on projects in Python, SQL, pandas, and scikit-learn. Built a text classification API with FastAPI, used Git for collaboration, and presented model results through clear data visualizations.";
+  "Computer science graduate, B.Tech 2027, 0 years of professional experience. Hands-on projects in Python, SQL, pandas, and scikit-learn. Built a text classification API with FastAPI, used Git for collaboration, and presented model results through clear data visualizations.";
 const sampleJob =
   "We are looking for an AI engineer with Python, SQL, machine learning, natural language processing, RAG, Docker, and communication skills. Experience with FastAPI and Git is a plus.";
 
@@ -46,9 +76,58 @@ function shortId(value: string) {
   return value.slice(0, 8).toUpperCase();
 }
 
+function normalizeAnalysis(
+  value: Partial<Analysis> & { role_predictions?: Record<string, number> },
+): Analysis {
+  const profile = value.resume_profile;
+  return {
+    id: value.id ?? "",
+    created_at: value.created_at ?? new Date().toISOString(),
+    match_score: value.match_score ?? 0,
+    context_similarity: value.context_similarity ?? 0,
+    resume_skills: value.resume_skills ?? [],
+    required_skills: value.required_skills ?? [],
+    matched_skills: value.matched_skills ?? [],
+    missing_skills: value.missing_skills ?? [],
+    summary: value.summary ?? "This saved report predates the current analysis format.",
+    plan: value.plan ?? [],
+    interview_prep: value.interview_prep ?? [],
+    agent_trace: (value.agent_trace ?? []).map((item, index) => ({
+      tool: item.tool ?? (item as TraceItem & { step?: string }).step ?? `agent_step_${index + 1}`,
+      detail: item.detail ?? "",
+      duration_ms: item.duration_ms ?? 0,
+    })),
+    provider: value.provider ?? "demo",
+    resume_profile: {
+      graduation_year: profile?.graduation_year ?? null,
+      experience_years: profile?.experience_years ?? null,
+      education: profile?.education ?? [],
+      skills: profile?.skills ?? value.resume_skills ?? [],
+      project_count: profile?.project_count ?? 0,
+      experience_entry_count: profile?.experience_entry_count ?? 0,
+      section_names: profile?.section_names ?? [],
+      signals: profile?.signals ?? {},
+    },
+    recommendations: (value.recommendations ?? []).map((job) => ({
+      ...job,
+      role_model_score:
+        job.role_model_score ??
+        (job as JobRecommendation & { role_probability?: number }).role_probability ??
+        0,
+    })),
+    excluded_jobs: value.excluded_jobs ?? [],
+    role_scores: value.role_scores ?? value.role_predictions ?? {},
+    ranking_method: value.ranking_method ?? "Recommendation details are not available for this older report.",
+    catalog_notice: value.catalog_notice ?? "This saved report predates the current job catalog.",
+    catalog_size: value.catalog_size ?? 0,
+  };
+}
+
 export default function Home() {
   const [resume, setResume] = useState("");
   const [job, setJob] = useState("");
+  const [graduationYear, setGraduationYear] = useState("");
+  const [experienceYears, setExperienceYears] = useState("");
   const [result, setResult] = useState<Analysis | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -81,7 +160,11 @@ export default function Home() {
     return () => { active = false; };
   }, []);
 
-  async function runAnalysis(resumeText: string, jobText: string) {
+  async function runAnalysis(
+    resumeText: string,
+    jobText: string,
+    eligibility?: { graduationYear?: string; experienceYears?: string },
+  ) {
     setError("");
     setLoading(true);
     setResult(null);
@@ -90,14 +173,22 @@ export default function Home() {
       const response = await fetch(`${API_URL}/api/analyze`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...workspaceHeaders() },
-        body: JSON.stringify({ resume_text: resumeText, job_description: jobText }),
+        body: JSON.stringify({
+          resume_text: resumeText,
+          job_description: jobText,
+          ...((eligibility?.graduationYear ?? graduationYear) ? { graduation_year: Number(eligibility?.graduationYear ?? graduationYear) } : {}),
+          ...((eligibility?.experienceYears ?? experienceYears) ? { experience_years: Number(eligibility?.experienceYears ?? experienceYears) } : {}),
+        }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.detail ?? "Analysis failed. Please try again.");
-      setResult(body);
-      setActiveAnalysis(body.id);
+      const analysis = normalizeAnalysis(body);
+      setResult(analysis);
+      setActiveAnalysis(analysis.id);
       setResume(resumeText);
       setJob(jobText);
+      setGraduationYear(analysis.resume_profile.graduation_year?.toString() ?? "");
+      setExperienceYears(analysis.resume_profile.experience_years?.toString() ?? "");
       try {
         await refreshHistory();
         setHistoryError("");
@@ -118,7 +209,7 @@ export default function Home() {
   }
 
   async function runDemo() {
-    await runAnalysis(sampleResume, sampleJob);
+    await runAnalysis(sampleResume, sampleJob, { graduationYear: "2027", experienceYears: "0" });
   }
 
   async function uploadResume(event: ChangeEvent<HTMLInputElement>) {
@@ -148,9 +239,12 @@ export default function Home() {
       const response = await fetch(`${API_URL}/api/analyses/${id}`, { headers: workspaceHeaders() });
       const body = await response.json();
       if (!response.ok) throw new Error(body.detail ?? "Could not open this report.");
-      setResult(body);
+      const analysis = normalizeAnalysis(body);
+      setResult(analysis);
       setResume("");
       setJob("");
+      setGraduationYear(analysis.resume_profile.graduation_year?.toString() ?? "");
+      setExperienceYears(analysis.resume_profile.experience_years?.toString() ?? "");
       window.setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not open this report.");
@@ -162,6 +256,8 @@ export default function Home() {
     setActiveAnalysis("");
     setResume("");
     setJob("");
+    setGraduationYear("");
+    setExperienceYears("");
     setError("");
     document.getElementById("analyzer")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -193,7 +289,7 @@ export default function Home() {
             <span className="no-signup">No sign-up · Sample data</span>
           </div>
           <div className="hero-metrics">
-            <div><strong>6</strong><span>agent tools</span></div>
+            <div><strong>7</strong><span>agent tools</span></div>
             <i />
             <div><strong>2</strong><span>ML signals</span></div>
             <i />
@@ -259,6 +355,12 @@ export default function Home() {
                   <span className="input-hint">Add the complete posting for the strongest requirement signals.</span>
                 </label>
               </div>
+              <div className="candidate-controls">
+                <span>OPTIONAL ELIGIBILITY FILTERS</span>
+                <label>Graduation year<input type="number" min="2000" max="2100" placeholder="From resume" value={graduationYear} onChange={(event) => setGraduationYear(event.target.value)} /></label>
+                <label>Experience (years)<input type="number" min="0" max="60" step="0.5" placeholder="From resume" value={experienceYears} onChange={(event) => setExperienceYears(event.target.value)} /></label>
+                <small>Leave blank to use values detected in your resume.</small>
+              </div>
               {error && <div className="error-box" role="alert">{error}</div>}
               <div className="form-footer">
                 <span className="privacy-note"><span>◈</span> Original resume and job text are never saved.</span>
@@ -298,6 +400,37 @@ export default function Home() {
                   <div className="score-foot"><span>Signal</span><b>TF-IDF · word + bigram</b></div>
                 </article>
               </div>
+
+              <article className="profile-summary">
+                <div className="profile-avatar">CV</div>
+                <div className="profile-main"><span className="section-kicker">RESUME INTELLIGENCE</span><strong>Profile signals extracted</strong><small>{result.resume_profile.project_count} project entries · {result.resume_profile.experience_entry_count} experience entries · {result.resume_profile.skills.length} normalized skills</small></div>
+                <div className="profile-facts">
+                  {result.resume_profile.education.map((item, index) => <span key={`${item.degree}-${index}`}>{item.degree}{item.graduation_year ? ` · ${item.graduation_year}` : ""}</span>)}
+                  <span>{result.resume_profile.graduation_year ? `Class of ${result.resume_profile.graduation_year}` : "Graduation year not detected"}</span>
+                  <span>{result.resume_profile.experience_years !== null ? `${result.resume_profile.experience_years} yrs experience` : "Experience years not detected"}</span>
+                </div>
+              </article>
+
+              <article className="recommendations-card">
+                <div className="content-card-heading">
+                  <div><span className="section-kicker">ML JOB RECOMMENDATIONS</span><h3>Opportunities that fit your signal.</h3><p>{result.catalog_notice}</p></div>
+                  <span className="evidence-count">{result.recommendations.length} / {result.catalog_size} RANKED</span>
+                </div>
+                <div className="role-predictions">
+                  <span>PROFILE ROLE SCORES · NOT CALIBRATED</span>
+                  {Object.entries(result.role_scores).slice(0, 3).map(([role, score]) => <span className="role-prediction" key={role}>{role}<b>{score}%</b></span>)}
+                </div>
+                <div className="job-list">{result.recommendations.map((item, index) => (
+                  <article className="job-card" key={item.id}>
+                    <span className="job-rank">{String(index + 1).padStart(2, "0")}</span>
+                    <div className="job-main"><span className="job-title">{item.title}</span><span className="job-company">{item.company} <i>·</i> {item.location}</span><span className="job-explanation">{item.explanation[0]}</span></div>
+                    <div className="job-score"><strong>{item.match_score}<i>%</i></strong><span>match signal</span></div>
+                    <details className="job-detail"><summary>Why this role?</summary><div>{item.explanation.map((reason) => <p key={reason}>{reason}</p>)}<small>Skills {item.skill_coverage}% · Classifier score {item.role_model_score}% · Text similarity {item.context_similarity}%</small></div></details>
+                  </article>
+                ))}</div>
+                <div className="ranking-note"><span>MODEL</span> {result.ranking_method}</div>
+                {result.excluded_jobs.length > 0 && <p className="excluded-note">{result.excluded_jobs.length} sample roles were excluded by the graduation-year or experience filter.</p>}
+              </article>
 
               <article className="skills-card">
                 <div className="content-card-heading"><div><span className="section-kicker">THE EVIDENCE</span><h3>Where you align — and where to grow.</h3></div><span className="evidence-count">{result.required_skills.length} ROLE SIGNALS</span></div>

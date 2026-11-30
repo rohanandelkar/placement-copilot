@@ -1,5 +1,6 @@
 import json
 import os
+from time import perf_counter
 from io import BytesIO
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -19,6 +20,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.agent import PlacementAgent
 from app.providers import get_provider
+from app.recommender import parse_resume, recommend_jobs
 
 
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "placement_copilot.db"
@@ -28,6 +30,36 @@ MAX_RESUME_PDF_BYTES = 8 * 1024 * 1024
 class AnalyzeRequest(BaseModel):
     resume_text: str = Field(min_length=30, max_length=20_000)
     job_description: str = Field(min_length=30, max_length=20_000)
+    graduation_year: int | None = Field(default=None, ge=2000, le=2100)
+    experience_years: float | None = Field(default=None, ge=0, le=60)
+
+
+class ResumeRequest(BaseModel):
+    resume_text: str = Field(min_length=30, max_length=20_000)
+    graduation_year: int | None = Field(default=None, ge=2000, le=2100)
+    experience_years: float | None = Field(default=None, ge=0, le=60)
+
+
+def public_resume_profile(profile: dict) -> dict:
+    return {
+        "graduation_year": profile["graduation_year"],
+        "experience_years": profile["experience_years"],
+        "education": profile["education"],
+        "skills": profile["skills"],
+        "project_count": len(profile["projects"]),
+        "experience_entry_count": len(profile["experience"]),
+        "section_names": profile["section_names"],
+        "signals": profile["signals"],
+    }
+
+
+def make_candidate_profile(resume_text: str, graduation_year: int | None, experience_years: float | None) -> dict:
+    profile = parse_resume(resume_text)
+    if graduation_year is not None:
+        profile["graduation_year"] = graduation_year
+    if experience_years is not None:
+        profile["experience_years"] = experience_years
+    return profile
 
 
 def create_app(db_path: Path | None = None) -> FastAPI:
@@ -134,6 +166,22 @@ def create_app(db_path: Path | None = None) -> FastAPI:
             )
         return {"text": extracted[:20_000], "pages": len(reader.pages)}
 
+    @app.post("/api/resume/intelligence")
+    @limiter.limit("10/minute")
+    def resume_intelligence(request: Request, payload: ResumeRequest) -> dict:
+        profile = make_candidate_profile(
+            payload.resume_text, payload.graduation_year, payload.experience_years
+        )
+        return public_resume_profile(profile)
+
+    @app.post("/api/jobs/recommend")
+    @limiter.limit("10/minute")
+    def job_recommendations(request: Request, payload: ResumeRequest) -> dict:
+        profile = make_candidate_profile(
+            payload.resume_text, payload.graduation_year, payload.experience_years
+        )
+        return recommend_jobs(payload.resume_text, profile)
+
     @app.post("/api/analyze")
     @limiter.limit("10/minute")
     def analyze(
@@ -142,9 +190,26 @@ def create_app(db_path: Path | None = None) -> FastAPI:
         workspace_id: UUID = Header(alias="X-Workspace-ID"),
     ) -> dict:
         try:
+            profile = make_candidate_profile(
+                payload.resume_text, payload.graduation_year, payload.experience_years
+            )
             result = PlacementAgent(get_provider()).analyze(
                 payload.resume_text, payload.job_description
             )
+            recommendation_started = perf_counter()
+            recommendation_results = recommend_jobs(payload.resume_text, profile)
+            result["agent_trace"].append(
+                {
+                    "tool": "ml_job_ranker",
+                    "detail": (
+                        f"Ranked {len(recommendation_results['recommendations'])} eligible "
+                        f"demo jobs with TF-IDF + LogisticRegression."
+                    ),
+                    "duration_ms": round((perf_counter() - recommendation_started) * 1000, 2),
+                }
+            )
+            result["resume_profile"] = public_resume_profile(profile)
+            result.update(recommendation_results)
         except RuntimeError as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
         with engine.begin() as connection:

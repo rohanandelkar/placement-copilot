@@ -24,6 +24,9 @@ jobs:
       - name: Run API tests
         run: pytest -q
         working-directory: backend
+      - name: Evaluate role model and demo ranking
+        run: python ../ml/train_and_evaluate.py
+        working-directory: backend
 
   frontend:
     runs-on: ubuntu-latest

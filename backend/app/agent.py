@@ -47,6 +47,18 @@ SKILLS: dict[str, tuple[str, ...]] = {
     "Communication": ("communication", "communicate effectively"),
     "Problem Solving": ("problem solving", "problem-solving", "analytical thinking"),
     "Leadership": ("leadership", "lead a team", "team lead"),
+    "Excel": ("excel", "spreadsheets"),
+    "Power BI": ("power bi", "powerbi"),
+    "Tableau": ("tableau",),
+    "Airflow": ("airflow", "apache airflow"),
+    "Apache Spark": ("apache spark", "pyspark", "spark"),
+    "dbt": ("dbt", "data build tool"),
+    "Kafka": ("kafka", "apache kafka"),
+    "Node.js": ("node.js", "nodejs"),
+    "CSS": ("css", "css3"),
+    "HTML": ("html", "html5"),
+    "Spring Boot": ("spring boot",),
+    "Go": ("golang",),
 }
 
 

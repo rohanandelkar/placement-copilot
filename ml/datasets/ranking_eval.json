@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Early-career ML candidate",
+    "resume": "Computer science graduate with Python, machine learning, scikit-learn, pandas and NLP projects.",
+    "relevant_role_families": ["ai_ml"]
+  },
+  {
+    "name": "Business analytics candidate",
+    "resume": "Graduate with SQL, statistics, data analysis, Excel, business intelligence and Power BI dashboards.",
+    "relevant_role_families": ["data_analytics"]
+  },
+  {
+    "name": "API developer candidate",
+    "resume": "Python backend developer. Built REST APIs with FastAPI, PostgreSQL, Docker, Git and automated tests.",
+    "relevant_role_families": ["backend"]
+  },
+  {
+    "name": "Frontend candidate",
+    "resume": "Frontend developer with React, JavaScript, TypeScript, responsive CSS and accessible UI projects.",
+    "relevant_role_families": ["frontend"]
+  },
+  {
+    "name": "Data pipeline candidate",
+    "resume": "Data engineer with Python ETL, SQL, Airflow, Spark, data warehouses and AWS experience.",
+    "relevant_role_families": ["data_engineering"]
+  }
+]

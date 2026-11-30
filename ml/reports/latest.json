@@ -1,0 +1,78 @@
+{
+  "dataset": {
+    "path": "backend/app/data/role_training.csv",
+    "examples": 50,
+    "role_families": [
+      "ai_ml",
+      "backend",
+      "data_analytics",
+      "data_engineering",
+      "frontend"
+    ],
+    "evaluation": "stratified 80/20 holdout; random_state=42",
+    "provenance": "Small, hand-authored illustrative examples; not a production or representative labor-market dataset."
+  },
+  "role_classifier": {
+    "model": "TF-IDF word and bigram features + LogisticRegression",
+    "test_examples": 10,
+    "accuracy": 1.0,
+    "macro_precision": 1.0,
+    "macro_recall": 1.0,
+    "macro_f1": 1.0,
+    "per_role": {
+      "ai_ml": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2.0
+      },
+      "backend": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2.0
+      },
+      "data_analytics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2.0
+      },
+      "data_engineering": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2.0
+      },
+      "frontend": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 2.0
+      }
+    }
+  },
+  "tfidf_nearest_example_baseline": {
+    "model": "TF-IDF cosine nearest labeled training example",
+    "accuracy": 1.0,
+    "macro_f1": 1.0
+  },
+  "job_ranking": {
+    "queries": 5,
+    "metric": "NDCG@5",
+    "mean": 1.0,
+    "per_query": {
+      "Early-career ML candidate": 1.0,
+      "Business analytics candidate": 1.0,
+      "API developer candidate": 1.0,
+      "Frontend candidate": 1.0,
+      "Data pipeline candidate": 1.0
+    },
+    "provenance": "Hand-labeled role-family relevance on a ten-item illustrative job catalog."
+  },
+  "limitations": [
+    "These small, hand-authored datasets are smoke-test benchmarks, not evidence of real-world accuracy.",
+    "Job listings are curated demo examples, not current or externally sourced vacancies.",
+    "The classifier predicts broad role-family text patterns and must not be used as a hiring decision."
+  ]
+}

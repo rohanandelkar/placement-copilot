@@ -15,6 +15,29 @@ The fit percentage is the share of recognized role skills present in the resume 
 
 This showcase has no account login. A random browser workspace ID separates anonymous report histories, but it is not user authentication. Do not upload sensitive personal data; add real authentication and retention controls before using this as a production service.
 
+## Resume Intelligence + ML Job Recommendation milestone
+
+The first ML milestone extracts contact and links in memory, degree/year signals, project/experience sections and skills. Analysis/report APIs return and save only a privacy-filtered summary (degree/year, skill names, section counts, and optional experience years); names, email, phone, links, raw resume text, and raw job text are not included in reports. The PDF parsing endpoint returns extracted text to the browser so the candidate can review it; the server does not persist that text. PDF extraction accepts text-based PDFs up to 8 MB; scanned and password-protected PDFs are rejected with an actionable message.
+
+Job families are predicted by a fitted scikit-learn `TfidfVectorizer` + `LogisticRegression` pipeline using the hand-authored examples in `backend/app/data/role_training.csv`. Listings are clearly marked illustrative and use the local `job_catalog.json`, not scraped vacancies. Ranking combines the classifier's **uncalibrated role score**, required-skill coverage, and TF-IDF job-description similarity; graduation-year and experience filters exclude roles only when a value is known.
+
+Reproduce the model and retrieval evaluation:
+
+```bash
+cd backend
+python ../ml/train_and_evaluate.py
+```
+
+The current run produced the following **smoke-test-only** results:
+
+| Evaluation | Result | Test set |
+|---|---:|---:|
+| Logistic Regression accuracy / macro F1 | 1.00 / 1.00 | 10 hand-authored holdout examples (2 per family) |
+| TF-IDF nearest-example baseline accuracy / macro F1 | 1.00 / 1.00 | Same 10 examples |
+| Mean job ranking NDCG@5 | 1.00 | 5 hand-labeled queries over 10 demo listings |
+
+These intentionally small, curated examples make the task easy and are **not a credible estimate of real-world performance**. The identical baseline score also means this run does not show that Logistic Regression outperforms nearest-neighbor TF-IDF. The reproducible output, class-level metrics, data provenance, and limitations are in `ml/reports/latest.json`. Before publishing accuracy claims, replace the example data with appropriately licensed, representative data; deduplicate by source; define a leakage-safe test protocol; and evaluate on a sufficiently large, independently labeled set.
+
 ## Run locally
 
 ### API (SQLite by default)
@@ -81,8 +104,12 @@ GitHub Actions runs the backend suite, frontend lint, and production build on pu
 ```text
 frontend/                     Next.js 15 recruiter-facing workspace
 backend/app/agent.py          Tool-orchestrated analysis and measured trace
+backend/app/recommender.py    Resume profile, role classifier, and job ranker
+backend/app/data/             Hand-authored role examples and demo job catalog
 backend/app/providers.py      Demo and OpenAI-compatible insight providers
+ml/train_and_evaluate.py      Reproducible classifier and ranking evaluation
+ml/reports/latest.json        Metrics, provenance, and evaluation limitations
 backend/app/main.py           FastAPI, PDF parsing, rate limits, and persistence
 render.yaml                   Render API + managed PostgreSQL Blueprint
-.github/workflows/ci.yml      Backend and frontend verification
+.github/workflows/ci.yml      Tests, model evaluation, and frontend verification
 ```

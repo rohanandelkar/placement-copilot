@@ -1,5 +1,6 @@
 from app.agent import PlacementAgent, build_plan, context_similarity, extract_skills
 from app.providers import DemoProvider
+from app.recommender import parse_resume, recommend_jobs
 
 
 def test_extract_skills_normalizes_aliases_and_avoids_partial_matches():
@@ -50,3 +51,43 @@ def test_preparation_plan_is_bounded():
     assert len(plan) == 6
     assert plan[0]["week"] == "Week 1"
     assert plan[2]["week"] == "Week 2"
+
+
+def test_resume_intelligence_extracts_skills_education_and_sections():
+    profile = parse_resume(
+        "Asha Student\nasha@example.test\n"
+        "Education\nB.Tech Computer Science, 2027\n"
+        "Skills\nPython, SQL, FastAPI\n"
+        "Projects\nCampus analytics dashboard with Python and SQL\n"
+        "Experience\nBackend intern building REST APIs"
+    )
+    assert profile["email"] == "asha@example.test"
+    assert profile["graduation_year"] == 2027
+    assert {"Python", "SQL", "FastAPI"}.issubset(profile["skills"])
+    assert profile["projects"] == ["Campus analytics dashboard with Python and SQL"]
+    assert profile["experience"] == ["Backend intern building REST APIs"]
+
+
+def test_role_classifier_ranks_related_jobs_and_explains_its_signals():
+    resume = (
+        "Python machine learning engineer with scikit-learn and pandas projects. "
+        "Trained classification models and evaluated precision and recall."
+    )
+    result = recommend_jobs(resume)
+    assert result["model"] == "TF-IDF + LogisticRegression"
+    assert result["recommendations"][0]["role_family"] == "ai_ml"
+    assert result["recommendations"][0]["explanation"]
+    assert "Illustrative" in result["catalog_notice"]
+
+
+def test_recommender_respects_explicit_eligibility_filters():
+    profile = {
+        "graduation_year": 2035,
+        "experience_years": 0,
+        "skills": ["Python", "Machine Learning"],
+    }
+    result = recommend_jobs(
+        "Python machine learning projects", profile
+    )
+    assert result["recommendations"] == []
+    assert len(result["excluded_jobs"]) == result["catalog_size"]

@@ -1,0 +1,51 @@
+text,role_family
+"Built Python machine learning models with scikit-learn, classification, feature engineering and model evaluation.",ai_ml
+"Developed deep learning and NLP experiments in PyTorch, training neural networks and comparing validation metrics.",ai_ml
+"Created a generative AI assistant using LLM prompts, embeddings, retrieval augmented generation and vector search.",ai_ml
+"Applied statistics and supervised learning to build a predictive model and communicate precision recall results.",ai_ml
+"Prototyped computer vision pipelines with Python, TensorFlow, image classification and neural network evaluation.",ai_ml
+"Worked on language models, text classification, tokenization and natural language processing using Python.",ai_ml
+"Built an AI agent with tool calling, model evaluation and retrieval over a small knowledge base.",ai_ml
+"Prepared feature datasets with pandas and NumPy, trained regression and classification models in scikit-learn.",ai_ml
+"Fine tuned a transformer for text understanding and measured performance on a held out validation set.",ai_ml
+"Implemented a recommendation model using Python, embeddings, feature selection and offline ranking metrics.",ai_ml
+"Analyzed business data with SQL, Excel, pandas and dashboards; summarized trends and KPIs for stakeholders.",data_analytics
+"Created Power BI reports and Tableau visualizations from SQL queries to explain revenue and customer behavior.",data_analytics
+"Used statistics, spreadsheets and Python data analysis to investigate a drop in product conversion.",data_analytics
+"Cleaned survey datasets with pandas, wrote SQL aggregations and presented findings in a dashboard.",data_analytics
+"Built a business intelligence dashboard for weekly sales metrics, cohort analysis and operational reporting.",data_analytics
+"Queried a relational database with joins and window functions, then communicated insights through charts.",data_analytics
+"Performed exploratory data analysis in Python and Excel and created visual reports for product managers.",data_analytics
+"Tracked marketing KPIs with SQL and Tableau; investigated campaign performance and wrote recommendations.",data_analytics
+"Compared customer segments using descriptive statistics, spreadsheet models and Power BI visualizations.",data_analytics
+"Prepared an analytics report from structured data using SQL, data cleaning, charts and clear written findings.",data_analytics
+"Built Python REST APIs with FastAPI, PostgreSQL, authentication, unit tests and Docker.",backend
+"Developed Java Spring services, relational database queries, API endpoints and integration tests.",backend
+"Created a Node.js TypeScript backend with Express, SQL, REST endpoints and structured logging.",backend
+"Implemented a microservice in Python with FastAPI, Redis caching, database migrations and pytest.",backend
+"Designed backend API contracts, optimized SQL queries and containerized a service for deployment.",backend
+"Built a Java application with Spring Boot, PostgreSQL, service-layer tests and Git-based collaboration.",backend
+"Worked on distributed systems, API performance, database indexes and reliable Python web services.",backend
+"Created RESTful services in Go with database persistence, input validation and automated tests.",backend
+"Developed a Django application with Python, PostgreSQL, ORM models and a documented REST API.",backend
+"Implemented backend features using TypeScript, Node.js, Docker and SQL with continuous integration.",backend
+"Built responsive React interfaces with JavaScript, CSS, accessible components and browser testing.",frontend
+"Developed a TypeScript design system with reusable React components and responsive layouts.",frontend
+"Created a Next.js web application with React, client-side forms, accessibility and performance improvements.",frontend
+"Implemented interactive dashboards with JavaScript, HTML, CSS and React state management.",frontend
+"Built frontend pages from design mockups using React, TypeScript, responsive CSS and component tests.",frontend
+"Worked on browser accessibility, semantic HTML, visual styling and React user interface behavior.",frontend
+"Developed a client-side application in Vue and JavaScript with responsive layouts and UI testing.",frontend
+"Created a web interface using React, REST APIs, CSS modules and modern JavaScript patterns.",frontend
+"Implemented reusable frontend components with TypeScript, React, unit tests and accessible interactions.",frontend
+"Built a single page application with JavaScript, React, responsive styling and cross-browser checks.",frontend
+"Created ETL pipelines with Python and SQL to load validated data into a warehouse.",data_engineering
+"Built batch data workflows with Spark, Airflow, Python and cloud object storage.",data_engineering
+"Designed analytics tables and dimensional models using SQL, dbt and a cloud data warehouse.",data_engineering
+"Ingested event streams with Kafka and transformed data using Spark for downstream analytics.",data_engineering
+"Developed data pipelines with Python, Airflow, PostgreSQL and automated data quality checks.",data_engineering
+"Processed large datasets with PySpark, partitioned warehouse tables and scheduled ETL jobs.",data_engineering
+"Worked on ELT orchestration, dbt models, BigQuery and reliable data warehouse transformations.",data_engineering
+"Built cloud data ingestion jobs using AWS, Python, SQL and object storage.",data_engineering
+"Maintained batch and streaming pipelines, schema validation and warehouse performance.",data_engineering
+"Created an automated ingestion and transformation platform with Airflow, Spark and SQL.",data_engineering
